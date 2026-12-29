@@ -19,8 +19,17 @@ export const latestVersionNamesSlice = createSlice({
 
       state[action.payload.addonKey][action.payload.trackKey] = action.payload.info;
     },
+    setAddonAndTrackReleaseInfoUnavailable: (state, action: TypedAction<{ addonKey: string; trackKey: string }>) => {
+      if (!state[action.payload.addonKey]) {
+        state[action.payload.addonKey] = {};
+      }
+
+      // Keep the info of an earlier successful check
+      state[action.payload.addonKey][action.payload.trackKey] ??= null;
+    },
   },
 });
 
-export const { setAddonAndTrackLatestReleaseInfo } = latestVersionNamesSlice.actions;
+export const { setAddonAndTrackLatestReleaseInfo, setAddonAndTrackReleaseInfoUnavailable } =
+  latestVersionNamesSlice.actions;
 export default latestVersionNamesSlice.reducer;

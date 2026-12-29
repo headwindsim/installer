@@ -10,6 +10,28 @@ export const Tracks: React.FC = ({ children }) => (
   <div className="flex flex-row items-stretch justify-start gap-3">{children}</div>
 );
 
+/**
+ * @returns the name of the latest version, `null` if it is not available, or `undefined` while it is loading
+ */
+const useLatestVersionName = (addon: Addon, track: AddonTrack | undefined): string | null | undefined =>
+  useSelector<InstallerStore, string | null | undefined>((state) => {
+    const releaseInfo = state.latestVersionNames[addon.key]?.[track?.key];
+
+    return releaseInfo === undefined ? undefined : (releaseInfo?.name ?? null);
+  });
+
+const LatestVersionName: React.FC<{ name: string | null | undefined }> = ({ name }) => {
+  if (name === undefined) {
+    return <span className="mt-1.5 block h-7 w-32 animate-pulse bg-navy-light"></span>;
+  }
+
+  if (name === null) {
+    return <span className="text-gray-500">Not available</span>;
+  }
+
+  return <>{name}</>;
+};
+
 type TrackProps = {
   addon: Addon;
   track: AddonTrack;
@@ -19,9 +41,7 @@ type TrackProps = {
 };
 
 export const Track: React.FC<TrackProps> = ({ isSelected, isInstalled, handleSelected, addon, track }) => {
-  const latestVersionName = useSelector<InstallerStore, string | undefined>(
-    (state) => state.latestVersionNames[addon.key]?.[track.key]?.name,
-  );
+  const latestVersionName = useLatestVersionName(addon, track);
 
   return (
     <div
@@ -34,7 +54,7 @@ export const Track: React.FC<TrackProps> = ({ isSelected, isInstalled, handleSel
       <div className="flex flex-col px-3 py-2.5">
         <span className="text-xl text-current">{track.name}</span>
         <span className="mt-0.5 flex justify-between font-manrope text-3xl font-medium tracking-wider text-current">
-          {latestVersionName ?? <span className="mt-1.5 block h-7 w-32 animate-pulse bg-navy-light"></span>}
+          <LatestVersionName name={latestVersionName} />
           {isInstalled && <Check className={`-mt-3.5 stroke-current text-cyan`} strokeWidth={3} />}
         </span>
       </div>
@@ -61,9 +81,7 @@ export const QATrackSelector: React.FC<QATrackSelectorProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const selectedQATrack = tracks.find((track) => track.key === selectedTrack?.key);
-  const latestVersionName = useSelector<InstallerStore, string | undefined>(
-    (state) => state.latestVersionNames[addon.key]?.[selectedQATrack?.key]?.name,
-  );
+  const latestVersionName = useLatestVersionName(addon, selectedQATrack);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -96,7 +114,7 @@ export const QATrackSelector: React.FC<QATrackSelectorProps> = ({
           </span>
           {selectedQATrack && (
             <span className="mt-0.5 flex justify-between font-manrope text-3xl font-medium tracking-wider text-current">
-              {latestVersionName ?? <span className="mt-1.5 block h-7 w-32 animate-pulse bg-navy-light"></span>}
+              <LatestVersionName name={latestVersionName} />
             </span>
           )}
         </div>
@@ -146,9 +164,7 @@ const QATrackDropdownItem: React.FC<QATrackDropdownItemProps> = ({
   isInstalled,
   onSelect,
 }) => {
-  const latestVersionName = useSelector<InstallerStore, string | undefined>(
-    (state) => state.latestVersionNames[addon.key]?.[track.key]?.name,
-  );
+  const latestVersionName = useLatestVersionName(addon, track);
 
   return (
     <div
@@ -161,7 +177,7 @@ const QATrackDropdownItem: React.FC<QATrackDropdownItemProps> = ({
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-nowrap text-lg text-current">{track.name}</span>
         <span className={cn('font-manrope text-sm text-white', isSelected && 'text-cyan')}>
-          {latestVersionName ?? 'Loading...'}
+          {latestVersionName === undefined ? 'Loading...' : (latestVersionName ?? 'Not available')}
         </span>
       </div>
 

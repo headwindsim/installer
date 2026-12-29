@@ -11,6 +11,12 @@
 releases:
   - name: 2.1.0
     changes:
+      - title: Show available addon versions even if other versions cannot be loaded
+        categories: [UI]
+        authors: [Revyn112]
+      - title: Fix missing SimBridge version caused by too many release note requests
+        categories: [Core]
+        authors: [Revyn112]
       - title: Fetch addon versions asynchronously
         categories: [Logic]
         authors: [FoxtrotSierra]

@@ -44,7 +44,10 @@ import { ErrorDialog } from 'renderer/components/Modal/ErrorDialog';
 import { InstallSizeDialog } from 'renderer/components/Modal/InstallSizeDialog';
 import { IncompatibleAddOnsCheck } from 'renderer/utils/IncompatibleAddOnsCheck';
 import { FreeDiskSpace, FreeDiskSpaceStatus } from 'renderer/utils/FreeDiskSpace';
-import { setAddonAndTrackLatestReleaseInfo } from 'renderer/redux/features/latestVersionNames';
+import {
+  setAddonAndTrackLatestReleaseInfo,
+  setAddonAndTrackReleaseInfoUnavailable,
+} from 'renderer/redux/features/latestVersionNames';
 import { AddonData, ReleaseInfo } from 'renderer/utils/AddonData';
 
 type FragmenterEventArguments<K extends keyof FragmenterInstallerEvents | keyof FragmenterContextEvents> = Parameters<
@@ -834,12 +837,13 @@ export class InstallManager {
 
     const addonInstallState = state.installStatus[addon.key] ?? { status: InstallStatus.Unknown };
 
-    if (
-      InstallStatusCategories.installing.includes(addonInstallState.status) ||
-      addonInstallState.status === InstallStatus.Unknown
-    ) {
+    if (InstallStatusCategories.installing.includes(addonInstallState.status)) {
       return;
     }
+
+    // The status is unknown if the selected track is unreachable. The other tracks may still be available, so fetch their
+    // versions, but do not offer an update, as it would install the selected track.
+    const canOfferUpdate = addonInstallState.status !== InstallStatus.Unknown;
 
     const fragmenterUpdateChecker = new FragmenterUpdateChecker();
 
@@ -850,25 +854,31 @@ export class InstallManager {
           store.dispatch(setInstallStatus({ addonKey: addon.key, installState: { status: InstallStatus.Unknown } }));
           return;
         }
-        const updateInfo = await fragmenterUpdateChecker.needsUpdate(track.url, installDir, { forceCacheBust: true });
 
-        let info: ReleaseInfo;
-        if (track.releaseModel.type === 'fragmenter') {
-          info = {
-            name: updateInfo.distributionManifest.version,
-            changelogUrl: undefined,
-            releaseDate: Date.now(),
-          };
-        } else {
-          info = await AddonData.latestNonFragmenterVersionForTrack(addon, track);
-        }
+        try {
+          const updateInfo = await fragmenterUpdateChecker.needsUpdate(track.url, installDir, { forceCacheBust: true });
 
-        store.dispatch(setAddonAndTrackLatestReleaseInfo({ addonKey: addon.key, trackKey: track.key, info }));
+          let info: ReleaseInfo;
+          if (track.releaseModel.type === 'fragmenter') {
+            info = {
+              name: updateInfo.distributionManifest.version,
+              changelogUrl: undefined,
+              releaseDate: Date.now(),
+            };
+          } else {
+            info = await AddonData.latestNonFragmenterVersionForTrack(addon, track);
+          }
 
-        if (track.key === state.installedTracks[addon.key]?.key && updateInfo.needsUpdate) {
-          store.dispatch(
-            setInstallStatus({ addonKey: addon.key, installState: { status: InstallStatus.NeedsUpdate } }),
-          );
+          store.dispatch(setAddonAndTrackLatestReleaseInfo({ addonKey: addon.key, trackKey: track.key, info }));
+
+          if (canOfferUpdate && track.key === state.installedTracks[addon.key]?.key && updateInfo.needsUpdate) {
+            store.dispatch(
+              setInstallStatus({ addonKey: addon.key, installState: { status: InstallStatus.NeedsUpdate } }),
+            );
+          }
+        } catch (e) {
+          console.error(`[InstallManager](checkForUpdates) Could not check track ${track.key} of ${addon.key}`, e);
+          store.dispatch(setAddonAndTrackReleaseInfoUnavailable({ addonKey: addon.key, trackKey: track.key }));
         }
       }),
     );

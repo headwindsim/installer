@@ -28,4 +28,9 @@ export interface ReleaseData {
 
 export type ReleaseNotesState = ReleaseData[];
 
-export type AddonAndTrackLatestVersionNamesState = { [addonKey: string]: { [trackKey: string]: ReleaseInfo } };
+/**
+ * The release info of a track is `null` if it could not be retrieved, and missing while it is still loading
+ */
+export type AddonAndTrackLatestVersionNamesState = {
+  [addonKey: string]: { [trackKey: string]: ReleaseInfo | null };
+};

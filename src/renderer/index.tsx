@@ -4,7 +4,7 @@ import * as Sentry from '@sentry/electron/renderer';
 import { browserTracingIntegration } from '@sentry/browser';
 import { Provider } from 'react-redux';
 import App from 'renderer/components/App';
-import { Configuration, InstallerConfiguration } from 'renderer/utils/InstallerConfiguration';
+import { Addon, Configuration, InstallerConfiguration } from 'renderer/utils/InstallerConfiguration';
 import { ipcRenderer } from 'electron';
 import { Directories } from 'renderer/utils/Directories';
 import channels from 'common/channels';
@@ -46,28 +46,35 @@ InstallerConfiguration.obtain()
   .then((config: Configuration) => {
     store.dispatch(setConfiguration({ configuration: config }));
 
-    for (const publisher of config.publishers) {
-      for (const addon of publisher.addons) {
-        if (addon.repoOwner && addon.repoName) {
-          GitVersions.getReleases(addon.repoOwner, addon.repoName, false, 0, 5).then((res) => {
-            const content = res.map((release) => ({
-              name: release.name,
-              publishedAt: release.publishedAt.getTime(),
-              htmlUrl: release.htmlUrl,
-              body: release.body,
-            }));
+    // Many addons share a repository, so request its releases only once. Otherwise the API rejects some of the requests.
+    const addonsByRepo = new Map<string, Addon[]>();
 
-            if (content.length) {
-              store.dispatch(addReleases({ key: addon.key, releases: content }));
-            } else {
-              store.dispatch(addReleases({ key: addon.key, releases: [] }));
-            }
-          });
-        } else {
-          store.dispatch(addReleases({ key: addon.key, releases: [] }));
-        }
+    for (const addon of config.publishers.flatMap((publisher) => publisher.addons)) {
+      if (addon.repoOwner && addon.repoName) {
+        const repo = `${addon.repoOwner}/${addon.repoName}`;
+
+        addonsByRepo.set(repo, [...(addonsByRepo.get(repo) ?? []), addon]);
+      } else {
+        store.dispatch(addReleases({ key: addon.key, releases: [] }));
       }
     }
+
+    addonsByRepo.forEach((addons) => {
+      const [{ repoOwner, repoName }] = addons;
+
+      GitVersions.getReleases(repoOwner, repoName, false, 0, 5).then((res) => {
+        const content = res.map((release) => ({
+          name: release.name,
+          publishedAt: release.publishedAt.getTime(),
+          htmlUrl: release.htmlUrl,
+          body: release.body,
+        }));
+
+        for (const addon of addons) {
+          store.dispatch(addReleases({ key: addon.key, releases: [...content] }));
+        }
+      });
+    });
 
     console.log('Using this configuration:', config);
 
