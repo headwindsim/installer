@@ -11,6 +11,9 @@
 releases:
   - name: 2.1.0
     changes:
+      - title: Fetch addon versions asynchronously
+        categories: [Logic]
+        authors: [FoxtrotSierra]
       - title: Fix detection of old install sources
         categories: [Logic]
         authors: [FoxtrotSierra]
