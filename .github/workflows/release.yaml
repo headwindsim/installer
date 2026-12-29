@@ -11,11 +11,10 @@ jobs:
     # Prevent running this on forks
     if: github.repository_owner == 'headwindsim'
     name: Upload Release Asset
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     env:
-      ASSET_PATH: dist/Headwind_Installer_Setup.exe
-      ASSET_DIRECTORY: dist/
-      ASSET_NAME: Headwind_Installer_Setup.exe
+      WINDOWS_ASSET_NAME: Headwind_Installer_Setup.exe
+      LINUX_PACKAGE_NAME: Headwind-Installer
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -36,11 +35,26 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --allow-downgrades libc6:i386 libgcc-s1:i386 libstdc++6:i386
           sudo apt-get install -y wine32 wine64
+          sudo apt-get install -y rpm flatpak flatpak-builder
           sudo apt-get install -y rclone
+
+      - name: Add Flathub Flatpak remote
+        run: flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 
       - name: Package installer
         run: |
-          npm run package && rm -rf ./dist/win-unpacked/
+          npm run package:all
+          mkdir -p ./upload/github/ ./upload/cdn/
+          # GitHub release assets keep the version in the Linux package filenames
+          cp ./dist/${{ env.WINDOWS_ASSET_NAME }}* ./dist/${{ env.LINUX_PACKAGE_NAME }}-* ./dist/latest.yml ./dist/latest-linux.yml ./upload/github/
+          # The Windows installer already has a static filename
+          cp ./dist/${{ env.WINDOWS_ASSET_NAME }}* ./dist/latest.yml ./upload/cdn/
+          # Remove the version from the Linux package filenames to get static filenames
+          sed -E "s/${{ env.LINUX_PACKAGE_NAME }}-[0-9]+\.[0-9]+\.[0-9]+(-[^-]+)?-/${{ env.LINUX_PACKAGE_NAME }}-/g" ./dist/latest-linux.yml > ./upload/cdn/latest-linux.yml
+          for file in ./dist/${{ env.LINUX_PACKAGE_NAME }}-*; do
+            staticname=$(basename "$file" | sed -E "s/${{ env.LINUX_PACKAGE_NAME }}-[0-9]+\.[0-9]+\.[0-9]+(-[^-]+)?-/${{ env.LINUX_PACKAGE_NAME }}-/g")
+            cp "$file" "./upload/cdn/$staticname"
+          done
 
       - name: Configure rclone for Cloudflare R2
         run: |
@@ -61,8 +75,8 @@ jobs:
           CLOUDFLARE_CDN_ZONE_ID: ${{ secrets.CLOUDFLARE_CDN_ZONE_ID }}
           CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
         run: |
-          ./scripts/cdn.sh dist/ installer/release
-          ./scripts/cdn.sh dist/ installer/rc
+          bash ./scripts/cdn.sh upload/cdn/ installer/release
+          bash ./scripts/cdn.sh upload/cdn/ installer/rc
         
       - name: Create Release
         id: create_release
@@ -75,13 +89,18 @@ jobs:
           draft: false
           prerelease: false
 
-      - name: Upload Release Asset
-        id: upload-release-asset
-        uses: actions/upload-release-asset@v1
+      - name: Upload all release assets
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ${{ env.ASSET_PATH }}
-          asset_name: ${{ env.ASSET_NAME }}
-          asset_content_type: application/x-msdos-program
+          UPLOAD_URL: ${{ steps.create_release.outputs.upload_url }}
+        run: |
+          base_url="${UPLOAD_URL%\{*}"
+          for file in upload/github/*; do
+            name=$(basename "$file")
+            echo "Uploading $name"
+            curl --fail-with-body --request POST \
+              --url "$base_url?name=$name" \
+              --header "authorization: Bearer $GITHUB_TOKEN" \
+              --header "Content-Type: application/octet-stream" \
+              --data-binary @"$file"
+          done

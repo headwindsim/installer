@@ -1,0 +1,25 @@
+extraResources:
+  [
+    "./extraResources/**"
+  ]
+linux:
+  target:
+    - target: snap
+  icon: build/icons/512x512.png
+  executableName: headwind-installer
+  executableArgs: [
+        --no-sandbox
+  ]
+  desktop:
+    entry:
+      Name: Headwind Simulations Installer
+      Comment: Desktop application to install and customize Headwind Simulation addons
+      Type: Application
+      Categories: "Utility;"
+      StartupWMClass: Headwind Simulations Installer
+      Icon: ${SNAP}/meta/gui/icon.png
+  files: [
+      "out/**/*"
+  ]
+  category: Utility
+  artifactName: "Headwind-Installer-${version}-${arch}.${ext}"

@@ -7,12 +7,12 @@ jobs:
   build:
     # Prevent running this on forks
     if: github.repository_owner == 'headwindsim'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     env:
       MAIN_PRE_RELEASE_ID: 101378539
       MAIN_PRE_RELEASE_TAG: vmain
-      ASSET_PATH: dist/Headwind_Installer_Setup.exe
-      ASSET_NAME: Headwind_Installer_Setup.exe
+      WINDOWS_ASSET_NAME: Headwind_Installer_Setup.exe
+      LINUX_PACKAGE_NAME: Headwind-Installer
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -34,11 +34,24 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --allow-downgrades libc6:i386 libgcc-s1:i386 libstdc++6:i386
           sudo apt-get install -y wine32 wine64
+          sudo apt-get install -y rpm flatpak flatpak-builder
           sudo apt-get install -y rclone
         
+      - name: Add Flathub Flatpak remote
+        run: flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+
       - name: Package installer
         run: |
-          npm run package && rm -rf ./dist/win-unpacked/
+          npm run package:all
+          mkdir -p ./upload/
+          # The Windows installer already has a static filename
+          cp ./dist/${{ env.WINDOWS_ASSET_NAME }}* ./dist/latest.yml ./upload/
+          # Remove the version from the Linux package filenames to get static filenames
+          sed -E "s/${{ env.LINUX_PACKAGE_NAME }}-[0-9]+\.[0-9]+\.[0-9]+(-[^-]+)?-/${{ env.LINUX_PACKAGE_NAME }}-/g" ./dist/latest-linux.yml > ./upload/latest-linux.yml
+          for file in ./dist/${{ env.LINUX_PACKAGE_NAME }}-*; do
+            staticname=$(basename "$file" | sed -E "s/${{ env.LINUX_PACKAGE_NAME }}-[0-9]+\.[0-9]+\.[0-9]+(-[^-]+)?-/${{ env.LINUX_PACKAGE_NAME }}-/g")
+            cp "$file" "./upload/$staticname"
+          done
 
       - name: Configure rclone for Cloudflare R2
         run: |
@@ -58,33 +71,35 @@ jobs:
         env:
           CLOUDFLARE_CDN_ZONE_ID: ${{ secrets.CLOUDFLARE_CDN_ZONE_ID }}
           CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
-        run: ./scripts/cdn.sh dist/ installer/dev
+        run: bash ./scripts/cdn.sh upload/ installer/dev
 
-      - name: Get and delete main pre-release zip asset
-        run: |
-          echo 'checking for first release asset...'
-          assets=$( \
-            curl --location --request GET \
-              --url https://api.github.com/repos/${{ github.repository }}/releases/${{ env.MAIN_PRE_RELEASE_ID }}/assets
-          )
-          if [ $(echo $assets | jq '.[0].size') -eq '0' ]; then
-            echo 'no asset to delete'
-          else
-            assetId=$(echo $assets | jq '.[0].id')
-            echo 'deleting asset '$assetId
-            curl --request DELETE \
-              --url https://api.github.com/repos/${{ github.repository }}/releases/assets/$assetId \
-              --header 'authorization: Bearer ${{ secrets.GITHUB_TOKEN }}'
-          fi
-      - name: Upload release binary
-        uses: actions/upload-release-asset@v1.0.2
+      - name: Delete previous assets from main pre-release
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          upload_url: https://uploads.github.com/repos/${{ github.repository }}/releases/${{ env.MAIN_PRE_RELEASE_ID }}/assets{?name,label}
-          asset_path: ${{ env.ASSET_PATH }}
-          asset_name: ${{ env.ASSET_NAME }}
-          asset_content_type: application/x-msdos-program
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo 'Fetching all release assets...'
+          assets=$(curl --fail-with-body --location --request GET \
+            --url https://api.github.com/repos/${{ github.repository }}/releases/${{ env.MAIN_PRE_RELEASE_ID }}/assets \
+            --header "authorization: Bearer $GITHUB_TOKEN")
+          for id in $(echo "$assets" | jq '.[].id'); do
+            echo "Deleting asset $id"
+            curl --fail-with-body --request DELETE \
+              --url https://api.github.com/repos/${{ github.repository }}/releases/assets/$id \
+              --header "authorization: Bearer $GITHUB_TOKEN"
+          done
+      - name: Upload binaries to main pre-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for file in upload/*; do
+            name=$(basename "$file")
+            echo "Uploading $name"
+            curl --fail-with-body --request POST \
+              --url "https://uploads.github.com/repos/${{ github.repository }}/releases/${{ env.MAIN_PRE_RELEASE_ID }}/assets?name=$name" \
+              --header "authorization: Bearer $GITHUB_TOKEN" \
+              --header "Content-Type: application/octet-stream" \
+              --data-binary @"$file"
+          done
       - name: Update main pre-release body
         run: |
           curl --request PATCH \
@@ -92,5 +107,5 @@ jobs:
             --header 'authorization: Bearer ${{ secrets.GITHUB_TOKEN }}' \
             --header 'Content-Type: application/json' \
             --data-raw '{
-              "body": "This pre-release has its ${{ env.ASSET_NAME }} asset updated on every commit to the main branch\nDo not use the source code assets, they are never updated\nLast updated on ${{ env.BUILT_DATE_TIME }} from commit ${{ github.sha }}\nThis link will always point to the latest main build: https://github.com/${{ github.repository }}/releases/download/${{ env.MAIN_PRE_RELEASE_TAG }}/${{ env.ASSET_NAME }}"
+              "body": "This pre-release has its assets updated on every commit to the main branch\nDo not use the source code assets, they are never updated\nLast updated on ${{ env.BUILT_DATE_TIME }} from commit ${{ github.sha }}\n\nThese links will always point to the latest main build:\n- Windows: https://github.com/${{ github.repository }}/releases/download/${{ env.MAIN_PRE_RELEASE_TAG }}/${{ env.WINDOWS_ASSET_NAME }}\n- Linux (AppImage): https://github.com/${{ github.repository }}/releases/download/${{ env.MAIN_PRE_RELEASE_TAG }}/${{ env.LINUX_PACKAGE_NAME }}-x86_64.AppImage"
             }'

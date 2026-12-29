@@ -58,7 +58,7 @@ export const errorConfig = (
             <>
                 {"We couldn't determine the correct MSFS 2020 base path. Please select it manually."} <br />
                 {platform === 'linux'
-                    ? 'Usually: ~/.local/share/Steam/steamapps/compatdata/<APPID>/pfx/drive_c/users/steamuser/AppData/Microsoft Flight Simulator/'
+                    ? 'Usually: ~/.local/share/Steam/steamapps/compatdata/1250410/pfx/drive_c/users/steamuser/AppData/Roaming/Microsoft Flight Simulator'
                     : 'Usually: "%LOCALAPPDATA%\\Packages\\Microsoft.FlightSimulator_8wekyb3d8bbwe\\LocalCache"'}
             </>
         ),
@@ -80,7 +80,7 @@ export const errorConfig = (
             <>
                 {"We couldn't determine the correct MSFS 2024 base path. Please select it manually."} <br />
                 {platform === 'linux'
-                    ? 'You can usually find it somewhere here:\n~/.local/share/Steam/steamapps/compatdata/<APPID>/pfx/drive_c/users/steamuser/AppData/Microsoft Flight Simulator 2024/'
+                    ? 'You can usually find it somewhere here:\n~/.local/share/Steam/steamapps/compatdata/2537590/pfx/drive_c/users/steamuser/AppData/Roaming/Microsoft Flight Simulator 2024/'
                     : 'You can usually find it somewhere here:\n"%LOCALAPPDATA%\\Packages\\Microsoft.Limitless_8wekyb3d8bbwe\\LocalCache"'}
             </>
         ),

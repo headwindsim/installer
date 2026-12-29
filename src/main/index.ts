@@ -1,5 +1,5 @@
 import { app, BrowserWindow, Menu, shell, ipcMain } from 'electron';
-import { NsisUpdater } from 'electron-updater';
+import { AppImageUpdater, NsisUpdater } from 'electron-updater';
 import installExtension, { REDUX_DEVTOOLS, REACT_DEVELOPER_TOOLS } from 'electron-devtools-installer';
 import * as packageInfo from '../../package.json';
 import settings, { persistWindowSettings } from './mainSettings';
@@ -180,31 +180,37 @@ function initializeApp() {
         };
       }
 
-      const autoUpdater = new NsisUpdater(updateOptions);
+      // Only the Windows installer and the AppImage can update themselves, other Linux packages are updated manually
+      let autoUpdater: NsisUpdater | AppImageUpdater | null = null;
+      if (process.platform === 'win32') {
+        autoUpdater = new NsisUpdater(updateOptions);
+      } else if (process.platform === 'linux' && process.env.APPIMAGE) {
+        autoUpdater = new AppImageUpdater(updateOptions);
+      }
 
-      autoUpdater.addListener('update-downloaded', (event, releaseNotes, releaseName) => {
+      autoUpdater?.addListener('update-downloaded', (event, releaseNotes, releaseName) => {
         mainWindow.webContents.send(channels.update.downloaded, { event, releaseNotes, releaseName });
       });
 
-      autoUpdater.addListener('update-available', () => {
+      autoUpdater?.addListener('update-available', () => {
         mainWindow.webContents.send(channels.update.available);
       });
 
-      autoUpdater.addListener('error', (error) => {
+      autoUpdater?.addListener('error', (error) => {
         mainWindow.webContents.send(channels.update.error, { error });
       });
 
       // tell autoupdater to check for updates
       mainWindow.once('show', () => {
-        autoUpdater.checkForUpdates().then();
+        autoUpdater?.checkForUpdates().then();
       });
 
       ipcMain.on(channels.checkForInstallerUpdate, () => {
-        autoUpdater.checkForUpdates().then();
+        autoUpdater?.checkForUpdates().then();
       });
 
       ipcMain.on('restartAndUpdate', () => {
-        autoUpdater.quitAndInstall();
+        autoUpdater?.quitAndInstall();
         app.exit();
       });
     }

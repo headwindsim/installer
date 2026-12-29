@@ -12,6 +12,7 @@ import {
 } from 'renderer/redux/features/downloads';
 import { Directories } from 'renderer/utils/Directories';
 import fs from 'fs';
+import os from 'os';
 import { ApplicationStatus, InstallStatus, InstallStatusCategories } from 'renderer/components/AddonSection/Enums';
 import {
   FragmenterContextEvents,
@@ -567,8 +568,9 @@ export class InstallManager {
       this.setCurrentlyInstalledTrack(addon, track);
       this.setCurrentInstallState(addon, { status: InstallStatus.DownloadDone });
 
-      if(addon.backgroundService && addon.backgroundService.simulatorAutoStart) {
-         await BackgroundServices.installToSimStart(addon, true);
+      // On Linux, the simulator runs in Proton and could not launch the native path this writes to exe.xml
+      if (addon.backgroundService && addon.backgroundService.simulatorAutoStart && os.platform() !== 'linux') {
+        await BackgroundServices.installToSimStart(addon, true);
       }
 
       // If we have a background service, ask if we want to enable it
@@ -580,7 +582,7 @@ export class InstallManager {
           `mainSettings.disableBackgroundServiceAutoStartPrompt.${publisher.key}.${addon.key}`,
         );
 
-        if (!isAutoStartEnabled && !doNotAskAgain) {
+        if (!isAutoStartEnabled && !doNotAskAgain && os.platform() !== 'linux') {
           await showModal(<AutostartDialog app={app} addon={addon} publisher={publisher} isPrompted={true} />);
         }
       }

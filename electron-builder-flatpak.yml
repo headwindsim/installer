@@ -1,0 +1,43 @@
+extraResources:
+  [
+    "./extraResources/**"
+  ]
+appId: net.headwindsim.installer
+linux:
+  target:
+    - target: flatpak
+  icon: build/icons
+  executableName: headwind-installer
+  executableArgs: [
+        --no-sandbox
+  ]
+  synopsis: Install and customize Headwind Simulations addons
+  description: Desktop application to install and customize Headwind Simulation addons
+  desktop:
+    entry:
+      Name: Headwind Simulations Installer
+      Comment: Desktop application to install and customize Headwind Simulation addons
+      Type: Application
+      Categories: "Utility;"
+      StartupWMClass: Headwind Simulations Installer
+      Icon: net.headwindsim.installer
+  files: [
+    "out/**/*"
+  ]
+  category: Utility
+  artifactName: "Headwind-Installer-${version}-${arch}.${ext}"
+flatpak:
+  runtime: org.freedesktop.Platform
+  runtimeVersion: "25.08"
+  sdk: org.freedesktop.Sdk
+  branch: stable
+  finishArgs: [
+    "--share=network",
+    "--socket=x11",
+    "--socket=wayland",
+    "--device=dri",
+    "--filesystem=home"
+  ]
+  files: [
+    ["out/", "app/bin/"]
+  ]

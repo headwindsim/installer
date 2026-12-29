@@ -49,8 +49,8 @@ export const ThirdPartyLicensesModal: React.FC = () => {
 
             return (
               <div
-                ref={item.measureElement}
-                key={item.key}
+                ref={rowVirtualizer.measureElement}
+                key={item.index}
                 className="absolute left-0 top-0 w-full"
                 style={{
                   transform: `translateY(${item.start}px)`,

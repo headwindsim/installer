@@ -11,6 +11,9 @@
 releases:
   - name: 2.1.0
     changes:
+      - title: Add Linux compatibility
+        categories: [Core]
+        authors: [FoxtrotSierra]
       - title: Add Quality Assurance functionality
         categories: [Core]
         authors: [FoxtrotSierra]
