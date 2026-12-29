@@ -12,6 +12,8 @@ jobs:
     if: github.repository_owner == 'headwindsim'
     name: Upload Release Asset
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
     env:
       WINDOWS_ASSET_NAME: Headwind_Installer_Setup.exe
       LINUX_PACKAGE_NAME: Headwind-Installer
