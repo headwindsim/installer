@@ -11,6 +11,9 @@
 releases:
   - name: 2.1.0
     changes:
+      - title: Fix detection of old install sources
+        categories: [Logic]
+        authors: [FoxtrotSierra]
       - title: Add Linux compatibility
         categories: [Core]
         authors: [FoxtrotSierra]
